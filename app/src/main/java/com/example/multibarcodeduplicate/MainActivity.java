@@ -8,6 +8,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.Bundle;
 import android.view.Gravity;
+import android.view.View;
 import android.widget.*;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
@@ -15,6 +16,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.camera.core.*;
 import androidx.camera.lifecycle.ProcessCameraProvider;
 import androidx.camera.view.PreviewView;
+import android.widget.FrameLayout;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import com.google.common.util.concurrent.ListenableFuture;
@@ -30,6 +32,8 @@ public class MainActivity extends AppCompatActivity {
  private PreviewView preview; private TextView status; private LinearLayout results; private Button scan;
  private ExecutorService executor; private BarcodeScanner scanner; private volatile boolean scanning=false;
  private final Handler captureHandler=new Handler(Looper.getMainLooper());
+ private final Handler previewFlashHandler=new Handler(Looper.getMainLooper());
+ private View previewFlash; private Runnable clearPreviewFlash;
  private Runnable finishCapture; private boolean duplicateAlertShown;
  private final Map<String,Integer> counts=new LinkedHashMap<>();
  private final Map<String,Integer> current=new HashMap<>();
@@ -37,7 +41,11 @@ public class MainActivity extends AppCompatActivity {
  @Override public void onCreate(Bundle b){
   super.onCreate(b);
   LinearLayout root=new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
-  preview=new PreviewView(this); root.addView(preview,new LinearLayout.LayoutParams(-1,0,1));
+  FrameLayout previewContainer=new FrameLayout(this);
+  preview=new PreviewView(this); previewContainer.addView(preview,new FrameLayout.LayoutParams(-1,-1));
+  previewFlash=new View(this); previewFlash.setClickable(false); previewFlash.setVisibility(View.GONE);
+  previewContainer.addView(previewFlash,new FrameLayout.LayoutParams(-1,-1));
+  root.addView(previewContainer,new LinearLayout.LayoutParams(-1,0,1));
   status=new TextView(this); status.setText("Ready. Press SCAN."); status.setTextSize(16); status.setPadding(16,10,16,10); root.addView(status);
   LinearLayout controls=new LinearLayout(this);
   scan=new Button(this); scan.setText("SCAN"); scan.setOnClickListener(v->startCapture());
@@ -69,6 +77,18 @@ public class MainActivity extends AppCompatActivity {
      }
      boolean changed=false;
      String duplicateValue=null;
+     boolean sawDifferentValue;
+     boolean sawRepeatedValue=false;
+     synchronized(current){sawDifferentValue=false;
+      if(!current.isEmpty())for(String value:frameCounts.keySet()){
+       if(!current.containsKey(value)){sawDifferentValue=true;break;}
+      }
+      if(frameCounts.size()>1)sawDifferentValue=true;
+      for(Map.Entry<String,Integer> e:frameCounts.entrySet()){
+       int previous=current.getOrDefault(e.getKey(),0);
+       if(e.getValue()>1||(previous>0&&e.getValue()>previous)){sawRepeatedValue=true;break;}
+      }
+     }
      synchronized(current){for(Map.Entry<String,Integer> e:frameCounts.entrySet()){
       int previous=current.getOrDefault(e.getKey(),0);
       if(e.getValue()>previous){
@@ -80,6 +100,8 @@ public class MainActivity extends AppCompatActivity {
       }
      }}
      if(changed)runOnUiThread(this::render);
+     if(sawDifferentValue)runOnUiThread(()->flashPreview(Color.RED));
+     else if(sawRepeatedValue)runOnUiThread(()->flashPreview(Color.GREEN));
      if(duplicateValue!=null)showDuplicateAlert(duplicateValue);
     }).addOnCompleteListener(t->ip.close());
    });
@@ -108,6 +130,13 @@ public class MainActivity extends AppCompatActivity {
   render();
   status.setText("Scan stopped. Results kept.");
  }
+ private void flashPreview(int color){
+  if(clearPreviewFlash!=null)previewFlashHandler.removeCallbacks(clearPreviewFlash);
+  previewFlash.setBackgroundColor(Color.argb(150,Color.red(color),Color.green(color),Color.blue(color)));
+  previewFlash.setVisibility(View.VISIBLE);
+  clearPreviewFlash=()->{previewFlash.setVisibility(View.GONE);clearPreviewFlash=null;};
+  previewFlashHandler.postDelayed(clearPreviewFlash,250);
+ }
  private void render(){
   results.removeAllViews(); int total=0,dups=0;
   synchronized(counts){for(Map.Entry<String,Integer> e:counts.entrySet()){int q=e.getValue();total+=q;if(q>1)dups++;
@@ -120,5 +149,5 @@ public class MainActivity extends AppCompatActivity {
  private void copyResults(){StringBuilder s=new StringBuilder("Barcode,Quantity,Status\n");synchronized(counts){for(Map.Entry<String,Integer>e:counts.entrySet())s.append(e.getKey()).append(",").append(e.getValue()).append(",").append(e.getValue()>1?"DUPLICATE":"UNIQUE").append("\n");}
   ClipboardManager cm=(ClipboardManager)getSystemService(Context.CLIPBOARD_SERVICE);cm.setPrimaryClip(ClipData.newPlainText("Barcode Results",s.toString()));Toast.makeText(this,"Results copied",Toast.LENGTH_SHORT).show();}
  @Override public void onRequestPermissionsResult(int r,@NonNull String[]p,@NonNull int[]g){super.onRequestPermissionsResult(r,p,g);if(r==REQ&&g.length>0&&g[0]==PackageManager.PERMISSION_GRANTED)startCamera();else status.setText("Camera permission is required.");}
- @Override protected void onDestroy(){super.onDestroy();captureHandler.removeCallbacksAndMessages(null);if(executor!=null)executor.shutdown();if(scanner!=null)scanner.close();}
+ @Override protected void onDestroy(){super.onDestroy();captureHandler.removeCallbacksAndMessages(null);previewFlashHandler.removeCallbacksAndMessages(null);if(executor!=null)executor.shutdown();if(scanner!=null)scanner.close();}
 }

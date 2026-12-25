@@ -30,5 +30,6 @@ APP FUNCTION:
 - 2.5 second capture window
 - Identical barcode values on separate labels are counted individually; repeated camera frames do not inflate the count
 - Duplicate detection opens an alert; choose Alert Pass to stop scanning and keep the results
+- Camera preview flashes green for a repeated value and red when a different value is detected
 - Repeated values are marked DUPLICATE
 - CLEAR and COPY buttons included
