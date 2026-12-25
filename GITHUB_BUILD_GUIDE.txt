@@ -1,0 +1,32 @@
+HOW TO GET THE APK WITHOUT ANDROID STUDIO
+
+1. Create a free GitHub account at https://github.com/
+2. Create a new repository, for example:
+   MultiBarcodeDuplicateScanner
+   You can keep it Private.
+3. Extract this ZIP on your PC.
+4. Upload ALL files and folders inside the extracted project to the GitHub repository.
+   IMPORTANT: upload the .github folder too.
+5. On GitHub, open:
+   Actions -> Build Android APK -> Run workflow
+6. Wait for the green check mark.
+7. Open the completed workflow run.
+8. Scroll to Artifacts.
+9. Download:
+   DuplicateBarcodeScanner-debug
+10. Extract the downloaded artifact. It contains:
+    app-debug.apk
+11. Copy app-debug.apk to your Android phone and tap it to install.
+
+The phone may ask permission to install apps from that source.
+Allow it when prompted.
+
+The APK is a DEBUG APK intended for personal/testing use.
+
+APP FUNCTION:
+- Press SCAN
+- Point camera at multiple barcodes
+- 2.5 second capture window
+- Each barcode value is counted once per scan
+- Repeated values are marked DUPLICATE
+- CLEAR and COPY buttons included

@@ -1,0 +1,7 @@
+# Multi Barcode Duplicate Scanner
+One-shot multi-barcode scan. Press SCAN, point at a group of labels for 2.5 seconds, then the app shows each value and count. Values with count > 1 are DUPLICATE.
+
+Open in Android Studio, sync Gradle, then Build -> Build APK(s).
+APK: app/build/outputs/apk/debug/app-debug.apk
+
+Supports Code 128, Code 39, Code 93, Codabar, Data Matrix, EAN-13/8, ITF, QR, UPC-A/E, PDF417 and Aztec.
