@@ -74,6 +74,7 @@ public class MainActivity extends AppCompatActivity {
       frameCounts.put(v,frameCounts.getOrDefault(v,0)+1);
      }
      boolean changed=false;
+     boolean duplicateDetected=false;
      boolean sawDifferentValue;
      boolean sawRepeatedValue=false;
      synchronized(current){sawDifferentValue=false;
@@ -83,7 +84,8 @@ public class MainActivity extends AppCompatActivity {
       if(frameCounts.size()>1)sawDifferentValue=true;
       for(Map.Entry<String,Integer> e:frameCounts.entrySet()){
        int previous=current.getOrDefault(e.getKey(),0);
-       if(e.getValue()>1||(previous>0&&e.getValue()>previous)){sawRepeatedValue=true;break;}
+       if(e.getValue()>previous&&e.getValue()>1)duplicateDetected=true;
+       if(e.getValue()>1||(previous>0&&e.getValue()>previous))sawRepeatedValue=true;
       }
      }
      synchronized(current){for(Map.Entry<String,Integer> e:frameCounts.entrySet()){
@@ -96,7 +98,10 @@ public class MainActivity extends AppCompatActivity {
       }
      }}
      if(changed)runOnUiThread(this::render);
-     if(sawDifferentValue)runOnUiThread(()->flashPreview(Color.RED));
+     if(duplicateDetected){
+      scanning=false;
+      runOnUiThread(this::stopOnDuplicate);
+     }else if(sawDifferentValue)runOnUiThread(()->flashPreview(Color.RED));
      else if(sawRepeatedValue)runOnUiThread(()->flashPreview(Color.GREEN));
     }).addOnCompleteListener(t->ip.close());
    });
@@ -114,6 +119,14 @@ public class MainActivity extends AppCompatActivity {
  private void flashPreview(int color){
   previewFlash.setBackgroundColor(Color.argb(150,Color.red(color),Color.green(color),Color.blue(color)));
   previewFlash.setVisibility(View.VISIBLE);
+ }
+ private void stopOnDuplicate(){
+  if(finishCapture!=null){captureHandler.removeCallbacks(finishCapture);finishCapture=null;}
+  scanning=false;
+  scan.setEnabled(true);scan.setText("SCAN");
+  flashPreview(Color.GREEN);
+  render();
+  status.setText("Duplicate detected. Scan stopped.");
  }
  private void render(){
   results.removeAllViews(); int total=0,dups=0;
