@@ -12,7 +12,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - run: ./gradlew assembleDebug
+      - run: curl -L https://services.gradle.org/distributions/gradle-8.9-bin.zip -o /tmp/gradle.zip
+      - run: unzip -q /tmp/gradle.zip -d /tmp
+      - run: /tmp/gradle-8.9/bin/gradle assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: DuplicateBarcodeScanner-debug
