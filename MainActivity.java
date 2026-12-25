@@ -1,0 +1,82 @@
+package com.example.multibarcodeduplicate;
+
+import android.Manifest;
+import android.content.*;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.widget.*;
+import androidx.annotation.NonNull;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.camera.core.*;
+import androidx.camera.lifecycle.ProcessCameraProvider;
+import androidx.camera.view.PreviewView;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
+import com.google.common.util.concurrent.ListenableFuture;
+import com.google.mlkit.vision.barcode.*;
+import com.google.mlkit.vision.common.InputImage;
+import java.util.*;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+public class MainActivity extends AppCompatActivity {
+ private static final int REQ=10;
+ private PreviewView preview; private TextView status; private LinearLayout results; private Button scan;
+ private ExecutorService executor; private BarcodeScanner scanner; private volatile boolean scanning=false;
+ private final Map<String,Integer> counts=new LinkedHashMap<>();
+ private final Set<String> current=new HashSet<>();
+
+ @Override public void onCreate(Bundle b){
+  super.onCreate(b);
+  LinearLayout root=new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
+  preview=new PreviewView(this); root.addView(preview,new LinearLayout.LayoutParams(-1,0,1));
+  status=new TextView(this); status.setText("Ready. Press SCAN."); status.setTextSize(16); status.setPadding(16,10,16,10); root.addView(status);
+  LinearLayout controls=new LinearLayout(this);
+  scan=new Button(this); scan.setText("SCAN"); scan.setOnClickListener(v->startCapture());
+  Button clear=new Button(this); clear.setText("CLEAR"); clear.setOnClickListener(v->{counts.clear();render();});
+  Button copy=new Button(this); copy.setText("COPY"); copy.setOnClickListener(v->copyResults());
+  controls.addView(scan,new LinearLayout.LayoutParams(0,-2,1)); controls.addView(clear,new LinearLayout.LayoutParams(0,-2,1)); controls.addView(copy,new LinearLayout.LayoutParams(0,-2,1)); root.addView(controls);
+  ScrollView sv=new ScrollView(this); results=new LinearLayout(this); results.setOrientation(LinearLayout.VERTICAL); sv.addView(results); root.addView(sv,new LinearLayout.LayoutParams(-1,0,1));
+  setContentView(root);
+  executor=Executors.newSingleThreadExecutor();
+  scanner=BarcodeScanning.getClient(new BarcodeScannerOptions.Builder().setBarcodeFormats(
+   Barcode.FORMAT_CODE_128,Barcode.FORMAT_CODE_39,Barcode.FORMAT_CODE_93,Barcode.FORMAT_CODABAR,
+   Barcode.FORMAT_DATA_MATRIX,Barcode.FORMAT_EAN_13,Barcode.FORMAT_EAN_8,Barcode.FORMAT_ITF,
+   Barcode.FORMAT_QR_CODE,Barcode.FORMAT_UPC_A,Barcode.FORMAT_UPC_E,Barcode.FORMAT_PDF417,Barcode.FORMAT_AZTEC).build());
+  if(ContextCompat.checkSelfPermission(this,Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED) startCamera();
+  else ActivityCompat.requestPermissions(this,new String[]{Manifest.permission.CAMERA},REQ);
+ }
+ private void startCamera(){
+  ListenableFuture<ProcessCameraProvider> f=ProcessCameraProvider.getInstance(this);
+  f.addListener(()->{try{
+   ProcessCameraProvider p=f.get(); Preview pr=new Preview.Builder().build(); pr.setSurfaceProvider(preview.getSurfaceProvider());
+   ImageAnalysis a=new ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build();
+   a.setAnalyzer(executor,ip->{ if(ip.getImage()==null||!scanning){ip.close();return;}
+    InputImage im=InputImage.fromMediaImage(ip.getImage(),ip.getImageInfo().getRotationDegrees());
+    scanner.process(im).addOnSuccessListener(this,bs->{for(Barcode b:bs){String v=b.getRawValue(); if(v==null)continue; v=v.trim(); if(v.isEmpty())continue;
+      synchronized(current){if(current.add(v)){synchronized(counts){counts.put(v,counts.getOrDefault(v,0)+1);}runOnUiThread(this::render);}}
+    }}).addOnCompleteListener(t->ip.close());
+   });
+   p.unbindAll(); p.bindToLifecycle(this,CameraSelector.DEFAULT_BACK_CAMERA,pr,a);
+  }catch(Exception e){runOnUiThread(()->status.setText("Camera error: "+e.getMessage()));}},ContextCompat.getMainExecutor(this));
+ }
+ private void startCapture(){
+  current.clear(); scanning=true; scan.setEnabled(false); scan.setText("SCANNING..."); status.setText("Scanning multiple barcodes... hold steady.");
+  new android.os.Handler().postDelayed(()->{scanning=false;scan.setEnabled(true);scan.setText("SCAN");render();Toast.makeText(this,"Scan complete",Toast.LENGTH_SHORT).show();},2500);
+ }
+ private void render(){
+  results.removeAllViews(); int total=0,dups=0;
+  synchronized(counts){for(Map.Entry<String,Integer> e:counts.entrySet()){int q=e.getValue();total+=q;if(q>1)dups++;
+   LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(16,12,16,12);
+   TextView v=new TextView(this);v.setText(e.getKey());v.setTextSize(17);v.setTextColor(Color.BLACK);
+   TextView qv=new TextView(this);qv.setText(q>1?"x"+q+"  DUPLICATE":"x1  UNIQUE");qv.setTextSize(16);qv.setTextColor(q>1?Color.RED:Color.DKGRAY);
+   row.addView(v,new LinearLayout.LayoutParams(0,-2,1));row.addView(qv);results.addView(row);}}
+  status.setText("Total: "+total+"   Unique: "+counts.size()+"   Duplicate values: "+dups);
+ }
+ private void copyResults(){StringBuilder s=new StringBuilder("Barcode,Quantity,Status\n");synchronized(counts){for(Map.Entry<String,Integer>e:counts.entrySet())s.append(e.getKey()).append(",").append(e.getValue()).append(",").append(e.getValue()>1?"DUPLICATE":"UNIQUE").append("\n");}
+  ClipboardManager cm=(ClipboardManager)getSystemService(Context.CLIPBOARD_SERVICE);cm.setPrimaryClip(ClipData.newPlainText("Barcode Results",s.toString()));Toast.makeText(this,"Results copied",Toast.LENGTH_SHORT).show();}
+ @Override public void onRequestPermissionsResult(int r,@NonNull String[]p,@NonNull int[]g){super.onRequestPermissionsResult(r,p,g);if(r==REQ&&g.length>0&&g[0]==PackageManager.PERMISSION_GRANTED)startCamera();else status.setText("Camera permission is required.");}
+ @Override protected void onDestroy(){super.onDestroy();if(executor!=null)executor.shutdown();if(scanner!=null)scanner.close();}
+}
