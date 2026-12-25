@@ -64,7 +64,7 @@ public class MainActivity extends AppCompatActivity {
     scanner.process(im).addOnSuccessListener(this,bs->{
      if(!scanning||duplicateAlertShown)return;
      Map<String,Integer> frameCounts=new HashMap<>();
-     for(Barcode b:bs){String v=b.getRawValue(); if(v==null)continue; v=v.trim(); if(v.isEmpty())continue;
+     for(Barcode b:bs){String v=b.getRawValue(); if(v==null)continue; v=v.trim(); if(!v.startsWith("F03"))continue;
       frameCounts.put(v,frameCounts.getOrDefault(v,0)+1);
      }
      boolean changed=false;

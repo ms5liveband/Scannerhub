@@ -26,6 +26,7 @@ The APK is a DEBUG APK intended for personal/testing use.
 APP FUNCTION:
 - Press SCAN
 - Point camera at multiple barcodes
+- Only barcode values beginning with F03 are included
 - 2.5 second capture window
 - Identical barcode values on separate labels are counted individually; repeated camera frames do not inflate the count
 - Duplicate detection opens an alert; choose Alert Pass to stop scanning and keep the results
