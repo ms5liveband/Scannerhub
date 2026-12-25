@@ -3,15 +3,15 @@ plugins {
 }
 
 android {
-    namespace 'com.example.multibarcodeduplicate'
+    namespace 'com.example.f03flashscanner'
     compileSdk 35
 
     defaultConfig {
-        applicationId 'com.example.f03barcodescanner'
+        applicationId 'com.example.f03flashscanner'
         minSdk 23
         targetSdk 35
-        versionCode 5
-        versionName '1.4'
+        versionCode 6
+        versionName '1.5'
     }
 }
 
