@@ -27,7 +27,7 @@ public class MainActivity extends AppCompatActivity {
  private PreviewView preview; private TextView status; private LinearLayout results; private Button scan;
  private ExecutorService executor; private BarcodeScanner scanner; private volatile boolean scanning=false;
  private final Map<String,Integer> counts=new LinkedHashMap<>();
- private final Set<String> current=new HashSet<>();
+ private final Map<String,Integer> current=new HashMap<>();
 
  @Override public void onCreate(Bundle b){
   super.onCreate(b);
@@ -56,15 +56,31 @@ public class MainActivity extends AppCompatActivity {
    ImageAnalysis a=new ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build();
    a.setAnalyzer(executor,ip->{ if(ip.getImage()==null||!scanning){ip.close();return;}
     InputImage im=InputImage.fromMediaImage(ip.getImage(),ip.getImageInfo().getRotationDegrees());
-    scanner.process(im).addOnSuccessListener(this,bs->{for(Barcode b:bs){String v=b.getRawValue(); if(v==null)continue; v=v.trim(); if(v.isEmpty())continue;
-      synchronized(current){if(current.add(v)){synchronized(counts){counts.put(v,counts.getOrDefault(v,0)+1);}runOnUiThread(this::render);}}
-    }}).addOnCompleteListener(t->ip.close());
+    scanner.process(im).addOnSuccessListener(this,bs->{
+     if(!scanning)return;
+     Map<String,Integer> frameCounts=new HashMap<>();
+     for(Barcode b:bs){String v=b.getRawValue(); if(v==null)continue; v=v.trim(); if(v.isEmpty())continue;
+      frameCounts.put(v,frameCounts.getOrDefault(v,0)+1);
+     }
+     boolean changed=false;
+     synchronized(current){for(Map.Entry<String,Integer> e:frameCounts.entrySet()){
+      int previous=current.getOrDefault(e.getKey(),0);
+      if(e.getValue()>previous){
+       int additional=e.getValue()-previous;
+       current.put(e.getKey(),e.getValue());
+       synchronized(counts){counts.put(e.getKey(),counts.getOrDefault(e.getKey(),0)+additional);}
+       changed=true;
+      }
+     }}
+     if(changed)runOnUiThread(this::render);
+    }).addOnCompleteListener(t->ip.close());
    });
    p.unbindAll(); p.bindToLifecycle(this,CameraSelector.DEFAULT_BACK_CAMERA,pr,a);
   }catch(Exception e){runOnUiThread(()->status.setText("Camera error: "+e.getMessage()));}},ContextCompat.getMainExecutor(this));
  }
  private void startCapture(){
-  current.clear(); scanning=true; scan.setEnabled(false); scan.setText("SCANNING..."); status.setText("Scanning multiple barcodes... hold steady.");
+  synchronized(current){current.clear();}
+  scanning=true; scan.setEnabled(false); scan.setText("SCANNING..."); status.setText("Scanning multiple barcodes... hold steady.");
   new android.os.Handler().postDelayed(()->{scanning=false;scan.setEnabled(true);scan.setText("SCAN");render();Toast.makeText(this,"Scan complete",Toast.LENGTH_SHORT).show();},2500);
  }
  private void render(){

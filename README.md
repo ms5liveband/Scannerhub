@@ -1,5 +1,5 @@
 # Multi Barcode Duplicate Scanner
-One-shot multi-barcode scan. Press SCAN, point at a group of labels for 2.5 seconds, then the app shows each value and count. Values with count > 1 are DUPLICATE.
+One-shot multi-barcode scan. Press SCAN, point at a group of labels for 2.5 seconds, then the app shows each value and count. Identical barcode values detected together are counted as separate labels; repeated camera frames do not inflate the count. Values with count > 1 are DUPLICATE.
 
 Open in Android Studio, sync Gradle, then Build -> Build APK(s).
 APK: app/build/outputs/apk/debug/app-debug.apk
